@@ -1,6 +1,6 @@
-# FabricScan Help Desk Assistant — LLMs and Prompt Engineering
+# Project 3: AI Product MVP - FabricScan Help Desk Assistant —
 
-**Project 3: AI Product MVP (Team Lab)**
+## Week 09 - LLMs and Prompt Engineering
 
 **Team Members: Hassan, Haider, and Huzaifa**
 
@@ -154,3 +154,115 @@
    `v2` scores $0.85$ ($95\%$ CI: $0.85 \pm 0.16$) versus `v1` at $0.75$ ($95\%$ CI: $0.75 \pm 0.19$) on $n = 20$ questions. Although `v2` improved by $+0.10$ on facts (and much more on JSON structure and citations), the 95% confidence intervals overlap, so the facts difference alone is not statistically conclusive at $n = 20$.
 6. **Why wrap user text in tags, and what does a canary detect?**
    Wrapping user input in tags clearly bounds user-supplied text as data so injected instructions inside user queries are less likely to be treated as system rules. A canary detects whether hidden system prompt instructions/secrets leaked into the model's response.
+
+
+
+
+
+
+---
+
+## Week 10: Retrieval-Augmented Generation (RAG)
+
+- **Documents:** 7 files, 30 pages, 30 chunks of ~800 characters (max chunk capacity `800` chars with `150`-char overlap; actual chunk lengths: min `253`, median `318`, max `542` chars)
+- **Embeddings:** `paraphrase-multilingual-MiniLM-L12-v2` (`minilm`), 384 dimensions, 0.05 MB for the whole index (`float32` matrix `(30, 384)`)
+- **Retrieval (`k = 4`):** recall dense `0.964`, BM25 `1.000`, hybrid `1.000`; MRR `0.976` (hybrid; dense `0.964`, BM25 `0.964`)
+- **Chunk size chosen:** `800` characters (`overlap = 150`), because in the chunk-size experiment (`k = 2`), all three tested sizes (`300`, `800`, `1500`) achieved identical retrieval scores (`recall@2 = 0.964`, `MRR = 0.964`), while `800` chars preserves all 30 pages as 30 clean, single-page chunks (`253–542` chars) without fragmenting rules mid-sentence into 52 pieces (as `300` did) or inflating token budgets (as `1500` would)
+- **Generation on 32 questions (28 answerable, 4 unanswerable):** facts `1.000` (`28/28`, `1.000 ± 0.000` 95% CI), correct source cited `1.000` (`28/28`, `1.000 ± 0.000` 95% CI), unanswerable questions refused `4 of 4` (`1.000`)
+
+---
+
+## About This Lab & Architecture
+
+In this lab, we built an end-to-end **Retrieval-Augmented Generation (RAG)** pipeline for the **AI Industrial Textile and Fabric Defect Inspector**. Rather than relying on an LLM's parametric memory, the assistant retrieves verified snippets from internal textile mill SOPs, defect guides, and grading standards, enforces strict JSON-structured responses (`answer`, `citations`, `found`), verifies that cited labels map to retrieved passages, and cleanly refuses out-of-scope queries.
+
+## Team Contributions (Hassan, Haider & Huzaifa)
+
+| Team Member | Assigned Parts & Responsibilities |
+| :--- | :--- |
+| **Hassan** | **Dataset Preparation, Document Ingestion & Chunking (Parts 1 & 2):** Curated and uploaded the 7-document, 30-page textile inspection corpus (`hassansamdani/fabric-defect-inspector-docs`), configured the Gemini API client with rate-limit retry logging, implemented `load_documents()` and paragraph/sentence-aware `chunk_text()`, and audited text extraction and overlap behavior across English and Urdu/Roman Urdu pages. |
+| **Haider** | **Retrieval Engine & Vector Store Integration (Part 3):** Implemented multilingual dense embeddings (`paraphrase-multilingual-MiniLM-L12-v2` with offline LSA fallback), built the Okapi BM25 retriever from scratch, implemented Reciprocal Rank Fusion (`hybrid_search`), indexed embeddings with metadata filtering in ChromaDB, and analyzed lexical vs. semantic retrieval trade-offs.|
+| **Huzaifa** | **Grounded Generation, Evaluation Suite & Error Analysis (Parts 4, 5 & 6):** Engineered the citation-enforced JSON `RAG_SYSTEM` prompt and `rag_answer()` verification pipeline, designed the 32-question `EVAL` benchmark (28 answerable + 4 unanswerable), ran retrieval/chunk-size ablations and 95% CI generation evaluations, and exported the final evaluation artifacts (`retrieval_week10.csv`, `generation_week10.csv`, `config_week10.json`). |
+
+---
+
+### Tech Stack
+| Component | Implementation |
+| :--- | :--- |
+| **LLM & Provider** | `gemini-3.5-flash-lite` via Google AI Studio (OpenAI-compatible endpoint, `temperature=0.0`) |
+| **Document Parsing** | `pypdf` (`PdfReader`) + UTF-8 text/Markdown loaders |
+| **Dense Embeddings** | `sentence-transformers` (`paraphrase-multilingual-MiniLM-L12-v2`, 384-d, normalized) |
+| **Sparse Retrieval** | Custom Okapi BM25 implementation (`k1=1.5`, `b=0.75`) |
+| **Hybrid Fusion** | Reciprocal Rank Fusion (RRF, `depth=20`, `c=60`) |
+| **Vector Database** | ChromaDB (`PersistentClient`, HNSW cosine space, metadata filtering) |
+| **Evaluation & Artifacts** | `pandas`, `numpy`, 95% confidence intervals, exported CSV/JSON logs |
+
+---
+
+## Knowledge Base Corpus (7 Files, 30 Pages)
+
+All 30 pages contain digital text layers with **0 empty/low-text pages** (`< 50` chars), preserving both English technical specifications and bilingual Urdu / Roman Urdu terminology:
+
+1. `camera_capture_sop.pdf` — Camera resolution (`1280x720`), lighting uniformity, glare/shadow handling, and blurry image retake rules.
+2. `datasets_and_validation_notes.pdf` — Public benchmarks (`TILDA`, `NEU` surface dataset limitations) and custom mill fabric image collection notes.
+3. `defect_taxonomy_guide.pdf` — Definitions and visual criteria for the 4 core defect classes: holes, stains (oil/grease vs. dye/rust), broken threads (warp/weft breaks, floats), and weaving irregularities (reed marks, slubs, mispicks, barré).
+4. `four_point_grading_standard.pdf` — 4-point penalty scoring (`1` to `4` points by defect length), normalization per 100 sq. yards, default `40`-point fail threshold, buyer customization, and QC manager sign-off.
+5. `loom_defect_troubleshooting_faq.md` — Quick floor FAQ with English & Urdu script terms (`سوراخ`, `داغ`, `ٹوٹا دھاگا`, `بُنائی کی خرابی`) and human-review escalation rules.
+6. `mill_qc_faq_and_ops.pdf` — Local server image/log storage, Pakistan Standard Time support hours (up to `6 PM`), and Roman Urdu floor terminology.
+7. `roll_audit_and_retake_notice.txt` — Floor notice covering retake procedures, local storage policy, and support contacts.
+
+---
+
+## Notebook Walkthrough & Detailed Results
+
+### Part 1 & Part 2: Document Ingestion & Chunking
+- **Ingestion:** `load_documents()` extracts page-level records (`source`, `page`, `text`) across all 7 files (30 pages total).
+- **Chunking:** `chunk_text()` packs paragraphs and sentences up to `CHUNK_SIZE = 800` with `OVERLAP = 150`. Because every page in the corpus falls between `253` and `542` characters (median `318`), each page maps cleanly to 1 chunk (`30` chunks total) with IDs formatted as `<filename>#p<page>c<chunk>`.
+
+### Part 3: Three Ways to Search & ChromaDB
+- **Dense Search (`paraphrase-multilingual-MiniLM-L12-v2`):** Excels at semantic paraphrasing (e.g., matching `"How are holes and stains detected on cloth?"` to `defect_taxonomy_guide.pdf#p3c0` at `0.684` cosine similarity even when the source uses `"fabric structure"` and `"discoloration"` instead of `"cloth"`).
+- **BM25 Search (Okapi BM25):** Excels at exact alphanumeric codes, acronyms, and thresholds (e.g., `"1280x720 TILDA NEU 40 points"` hits `loom_defect_troubleshooting_faq.md#p1c0` at `4.91` and `datasets_and_validation_notes.pdf#p1c0` at `4.86`).
+- **Hybrid Search (Reciprocal Rank Fusion):** Fuses top-20 dense and BM25 rankings via $\text{score}(d) = \sum \frac{1}{60 + \text{rank}(d)}$, capturing both exact keywords and bilingual Roman Urdu/English queries (e.g., `"Kapray mein broken thread aur weaving irregularity kya hai?"`).
+- **ChromaDB Persistence:** Indexes all 30 vectors into `/kaggle/working/chroma` (`knowledge_base` collection) and verifies metadata-filtered queries (`where={'source': 'camera_capture_sop.pdf'}`).
+
+### Part 4: Grounded Generation, Citations & Refusal
+`rag_answer()` formats the top-4 hybrid passages as `[C1]..[C4]`, isolates user queries inside `<question>` tags against prompt injection, and enforces strict JSON output:
+- **Answerable Check:** *"What is the default point limit per 100 square yards before a roll fails?"* $\rightarrow$ Correctly answers `40 penalty points per 100 square yards`, citing `["C2", "C3"]` (`four_point_grading_standard.pdf#p4c0`, `loom_defect_troubleshooting_faq.md#p1c0`), `found: true`, `valid: true`.
+- **Unanswerable Check:** *"What is the exact price per meter for exported denim rolls?"* $\rightarrow$ Cleanly refuses (`found: false`, `citations: []`, `valid: true`) with zero hallucinated figures.
+  
+### Part 5 & Part 6: Quantitative Evaluation & Artifact Export
+
+#### 1. Retrieval Benchmark (`k = 4`, 28 answerable queries)
+| Method | Recall@4 | MRR |
+| :--- | :---: | :---: |
+| Dense (`MiniLM-L12-v2`) | 0.964 | 0.964 |
+| Sparse (`Okapi BM25`) | 1.000 | 0.964 |
+| **Hybrid (`RRF`)** | **1.000** | **0.976** |
+
+#### 2. Chunk Size Ablation (`hybrid_search`, `k = 2`)
+| Chunk Size | Overlap | Total Chunks | Recall@2 | MRR |
+| :---: | :---: | :---: | :---: | :---: |
+| 300 | 60 | 52 | 0.964 | 0.964 |
+| **800 (Chosen)** | **150** | **30** | **0.964** | **0.964** |
+| 1500 | 300 | 30 | 0.964 | 0.964 |
+
+#### 3. End-to-End Generation Evaluation (`n = 32` queries)
+| Metric | Score | Details |
+| :--- | :---: | :--- |
+| **Valid JSON Rate** | `1.000` (32/32) | 100% schema compliance |
+| **Fact Accuracy** | `1.000 ± 0.000` | 28/28 answerable queries contained all required facts |
+| **Correct Source Citation** | `1.000 ± 0.000` | 28/28 cited the exact gold source document |
+| **Unanswerable Refusal Rate** | `1.000` (4/4) | 4/4 out-of-scope questions properly refused (`found: false`) |
+
+#### 4. Saved Evaluation Outputs (`/kaggle/working/evals/`)
+- `retrieval_week10.csv` — Dense, BM25, and Hybrid retrieval metrics (`recall@4`, `MRR`).
+- `generation_week10.csv` — Per-question audit log across all 32 evaluation prompts.
+- `config_week10.json` — Production hyperparameters (`chunk_size: 800`, `overlap: 150`, `top_k: 4`, `embedder: "minilm"`, `n_chunks: 30`, `n_pages: 30`).
+
+---
+
+## How to Run
+
+1. **Dependencies:**
+   ```bash
+   pip install pypdf chromadb sentence-transformers openai pydantic numpy pandas
