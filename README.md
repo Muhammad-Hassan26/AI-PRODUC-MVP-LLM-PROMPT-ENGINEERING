@@ -302,33 +302,6 @@ All 30 pages contain digital text layers with **0 empty/low-text pages** (`< 50`
 
 ---
 
-### Haider’s Answers (Retrieval & Vector Store Lead)
-
-1. **Why does RAG beat pasting all documents into the system prompt?**
-   RAG decouples storage from reasoning: instead of paying quadratic attention overhead and token fees on every single request for irrelevant pages, hybrid retrieval narrows thousands of candidate chunks down to the most relevant `k` passages in milliseconds. It also provides explicit chunk IDs (`source#pXcY`) for verifiable source attribution and scales cleanly to corpora far larger than any model's context window.
-
-2. **How much memory do 384-dimensional float32 embeddings for 50,000 chunks need?**
-   A single `float32` value requires $4\text{ bytes}$. Multiplying the matrix dimensions $(50,000 \times 384)$ by $4\text{ bytes}$ gives:
-   $$50,000 \times 384 \times 4 = 76,800,000\text{ bytes} = \mathbf{76.8\text{ MB}} \quad \left(\text{or } \frac{76,800,000}{1024^2} \approx \mathbf{73.24\text{ MiB}}\right)$$
-
-3. **A term appears in 1 of 1,000 chunks. Compute its BM25 IDF.**
-   Applying our notebook's BM25 IDF implementation $\ln\!\left(\frac{N - n + 0.5}{n + 0.5} + 1\right)$ where $N = 1,000$ and $n = 1$:
-   $$\text{IDF} = \ln\left(\frac{999.5}{1.5} + 1\right) = \ln(667.3333) \approx \mathbf{6.5033}$$
-
-4. **Gold passage ranks for five questions: 2, 1, not retrieved, 4, 1. Compute recall@3 and MRR.**
-   - **Recall@3:** Checking which ranks fall within top 3 (`[2, 1, None, 4, 1]` $\rightarrow$ `[True, True, False, False, True]`):
-     $$\text{Recall@3} = \frac{1 + 1 + 0 + 0 + 1}{5} = \frac{3}{5} = \mathbf{0.600}$$
-   - **MRR:** Averaging the reciprocal ranks $\left[\frac{1}{2}, \frac{1}{1}, 0, \frac{1}{4}, \frac{1}{1}\right]$:
-     $$\text{MRR} = \frac{0.5 + 1.0 + 0 + 0.25 + 1.0}{5} = \frac{2.75}{5} = \mathbf{0.550}$$
-
-5. **An answer is wrong but its gold passage was ranked first. Do you fix retrieval or generation?**
-   Fix **generation**. Ranking the gold passage at `#1` proves both the embedding/BM25 index and rank fusion worked as intended; the error lies in how the generator synthesized, extracted, or formatted the answer from `[C1]`.
-
-6. **Why should permissions be enforced by filtering the search, not by instructions in the prompt?**
-   LLMs do not have deterministic security boundaries—a clever jailbreak or indirect prompt injection embedded in a document can override system instructions and extract unauthorized text that is sitting in the prompt. Pre-filtering the vector/lexical index by user role or tenant metadata ensures unauthorized documents are never retrieved or exposed to the model.
-
----
-
 ### Huzaifa’s Answers (Generation, Evaluation & Error Analysis Lead)
 
 1. **Why does RAG beat pasting all documents into the system prompt?**
