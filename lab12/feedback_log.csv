@@ -1,0 +1,21 @@
+time,kind,question,reply,extra
+2026-12-17T12:18:43,answer,How many penalty points per 100 square yards make a roll fail?,"A roll fails if it exceeds 40 penalty points per 100 square yards (default fail limit).
+
+Source: `loom_defect_troubleshooting_faq.md`, page 1.",844.29s
+2026-12-17T12:20:26,answer,How many penalty points per 100 square yards make a roll fail?,"A roll fails if it exceeds 40 penalty points per 100 square yards (source: loom_defect_troubleshooting_faq.md, page 1).",55.30s
+2026-12-17T12:22:14,rating,How many penalty points per 100 square yards make a roll fail?,"A roll fails if it exceeds 40 penalty points per 100 square yards (source: loom_defect_troubleshooting_faq.md, page 1).",up
+2026-12-17T12:22:26,answer,"Create a rework ticket for roll R-102: broken thread, action re_weave.",This action needs your confirmation.,6.82s
+2026-12-17T12:23:11,action,,"Done: create_rework_ticket: roll_id = R-102, action = re_weave, defect = broken_thread ({
+  ""status"": ""ticket created"",
+  ""id"": 1
+})",create_rework_ticket
+2026-12-17T12:26:11,rating,,"Done: create_rework_ticket: roll_id = R-102, action = re_weave, defect = broken_thread ({
+  ""status"": ""ticket created"",
+  ""id"": 1
+})",up
+2026-12-17T12:26:22,answer,"Create a rework ticket for roll R-103: hole, action cut_out.",This action needs your confirmation.,5.34s
+2026-12-17T12:26:26,action_cancelled,,,create_rework_ticket
+2026-12-17T12:27:38,answer,What is the monthly electricity bill for weaving shed B?,I do not have that information. (Tool: search_documents),20.13s
+2026-12-17T12:42:20,answer,How many penalty points per 100 square yards make a roll fail?,"A default limit of 40 penalty points per 100 square yards makes a roll fail (Source: loom_defect_troubleshooting_faq.md, page 1, via search_documents).",63.84s
+2026-12-17T12:44:40,answer,"Create a rework ticket for roll R-102: broken thread, action re_weave.",This action needs your confirmation.,8.51s
+2026-12-17T12:44:43,action_cancelled,,,create_rework_ticket

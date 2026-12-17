@@ -1,0 +1,6 @@
+streamlit
+mcp==2.2.0
+openai
+pypdf
+sentence-transformers
+numpy
