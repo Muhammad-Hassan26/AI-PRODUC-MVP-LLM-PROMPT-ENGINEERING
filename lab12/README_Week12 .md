@@ -87,3 +87,74 @@ The severity-4 issue, although its score is lower (4 against 10). Severity 4 mea
 
 **6. Why does the interface receive a pending_action instead of the agent calling input()?**
 input() reads from the terminal, which a web user cannot see, so the app would hang. Returning pending_action lets the interface show Confirm and Cancel, and the action runs only on Confirm.
+
+---
+
+### Check Your Understanding (M. Hassan)
+
+### Q1. With L = 0.31, what share of usability problems do 3 users find?
+
+Formula:
+
+P = 1 - (1 - 0.31)^3
+
+P = 1 - (0.69)^3 = 0.671
+
+**Answer: Approximately 67.1%.**
+
+### Q2. A tester answers 5, 1, 5, 1, 5, 1, 5, 1, 5, 1. What is the SUS score?
+
+- Odd-numbered questions contribute 4 points each.
+- Even-numbered questions contribute 4 points each.
+- Total contribution = 40.
+
+SUS = 40 × 2.5
+
+**Answer: 100/100.**
+
+### Q3. 3 of 5 users succeeded. Compute the adjusted Wald 95% interval.
+
+Adjusted proportion:
+
+p = (3 + 2)/(5 + 4) = 5/9
+
+Using the adjusted Wald 95% formula:
+
+p ± 1.96 × √[p(1-p)/9]
+
+**Answer: Approximately 23.1%–88.0%.**
+
+### Q4. Why is "Would you use this app?" a poor interview question?
+
+It does not provide reliable evidence of actual user behavior. Users might give positive answers without genuinely using the application. Real task-based testing provides better feedback.
+
+### Q5. A severity-4 issue hit one user; a severity-2 issue hit five. Which do you fix first, and why?
+
+The severity-4 issue should be fixed first because its impact is more serious, even if it affects only one user. The severity-2 issue should be prioritized afterward based on its frequency and overall impact.
+
+### Q6. Why does the interface receive a pending_action instead of the agent calling input()?
+
+The agent sends a pending_action to the interface instead of directly waiting for terminal input. The interface displays Confirm and Cancel buttons. This makes the application interactive, non-blocking, and safer because the user approves the action before execution.
+
+---
+
+### Check Your Understanding (M. Huzaifa)
+
+**Q1. With L = 0.31, what share of usability problems do 3 users find?**
+P = 1 - (1 - 0.31)^3 = 1 - 0.69^3 = 0.671. **Answer: about 67.1%.**
+
+**Q2. A tester answers 5, 1, 5, 1, 5, 1, 5, 1, 5, 1. What is the SUS score?**
+Odd questions give response - 1 = 4 each, and even questions give 5 - response = 4 each. Total = 40, and 40 x 2.5 = 100. **Answer: 100/100.**
+
+**Q3. 3 of 5 users succeeded. Compute the adjusted Wald 95% interval.**
+Adjusted successes = 3 + 2 = 5 and adjusted total = 5 + 4 = 9, so p = 5/9 = 0.556. Interval = p ± 1.96 x sqrt(p(1 - p) / 9). **Answer: about 23.1% to 88.0%.**
+
+**Q4. Why is "Would you use this app?" a poor interview question?**
+It asks about hypothetical future behaviour instead of actual behaviour. Users may say yes just to be polite. Observing users performing real tasks gives more reliable feedback.
+
+**Q5. A severity-4 issue hit one user; a severity-2 issue hit five. Which do you fix first, and why?**
+Fix the severity-4 issue first because it has a much higher impact and may prevent users from completing an important task. The severity-2 issue should also be addressed because it affects more users.
+
+**Q6. Why does the interface receive a pending_action instead of the agent calling input()?**
+The input() function needs terminal interaction and blocks the application. A pending_action lets the interface show Confirm and Cancel buttons, giving users control before an action is executed.
+
