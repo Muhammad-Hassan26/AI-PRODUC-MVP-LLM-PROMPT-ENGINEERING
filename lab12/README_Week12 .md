@@ -2,7 +2,7 @@
 
 # Textile Fabric Defect Inspector
 
-**Course:** Introduction to Applied AI, BS 8th Semester, Department of Electronics
+**Course:** Introduction to Applied AI, BS 7th Semester, Department of Electronics
 **Team:** Haider Ali, M. Hassan, M. Huzaifa
 
 ### Overview
