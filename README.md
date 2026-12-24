@@ -354,3 +354,96 @@ All 30 pages contain digital text layers with **0 empty/low-text pages** (`< 50`
 
 6. **Why should permissions be enforced by filtering the search, not by instructions in the prompt?**
    Prompt-based restrictions rely on probabilistic model compliance and are vulnerable to prompt injection attacks that trick the model into revealing restricted context. Filtering at the database/search layer enforces hard access control before inference, making data leakage impossible because unauthorized passages are never fetched.
+
+
+---
+
+## Week 13: MLOps
+
+- **Reproducible:** pinned requirements (`requirements.txt` runtime / `requirements-dev.txt` dev & CI); clean-env install verified (`ok`); `.env.example` and `.gitignore` committed (`.env` ignored).
+- **Tracking:** 1 MLflow run logged to `sqlite:///mlflow.db` (`product-evals`, commit `d6f135f`); baseline `accuracy: 1.0`, `answerable_accuracy: 1.0`, `refusal_accuracy: 1.0`, `latency_p95_s: 45.665`.
+- **Container:** `Dockerfile` (`python:3.12-slim`, non-root `appuser`, `healthcheck.py`), `.dockerignore`; built via CI `image` job (`helpdesk:ci`).
+- **CI:** `.github/workflows/ci.yml` runs `pytest -q` (6 fast tests passed), `scripts/run_eval.py`, `scripts/check_regression.py` (passed on baseline; verified exit code 1 on simulated regression), and `docker build -t helpdesk:ci .`.
+- **Monitoring:** JSON logs (`monitoring/logs.py`) wired into `product.py`; drift report on real data (`feedback_log.csv` vs `evals/metrics_rows.csv`): `question_length` PSI `1.898` (`ALERT`), `latency_s` PSI `5.971` (`ALERT`).
+- **Architecture:** diagram below; ADRs in `docs/adr/` (`001-llm-provider-and-rate-limiting.md`, `002-confirmation-gate-and-eval-cadence.md`).
+
+### Architecture (with Timeouts, Retries, and Fallbacks)
+
+```mermaid
+flowchart LR
+    U[User] -->|HTTP :8501| A[app.py: Streamlit UI]
+    H[healthcheck.py: urllib 4s timeout] -->|GET /_stcore/health| A
+    A -->|try/except friendly error fallback| P[product.py: Agent Loop]
+    P -->|HTTPS OpenAI API\n4.5s pacing, 7 retries w/ backoff+jitter on 429/500/503| M[Gemini API: gemini-3.5-flash-lite]
+    P -->|stdio MCP| S[textile_server.py]
+    S --> D[(docs/ 7 files)]
+    P -->|JSON stdout| L[monitoring/logs.py]
+    P -->|pending_action| C{User Confirm?}
+    C -->|Confirm| S
+```
+
+### Drift Report (Real Data: `feedback_log.csv` vs `evals/metrics_rows.csv`)
+
+| Feature | PSI | KS Stat | KS p-value | Level |
+| :--- | :---: | :---: | :---: | :---: |
+| `question_length` | 1.898 | 0.457 | 0.4343 | `ALERT` |
+| `latency_s` | 5.971 | 0.429 | 0.5455 | `ALERT` |
+
+Both features show `ALERT` because the reference (`feedback_log.csv`, 7 manual queries including an 844.29s cold-start outlier) and the current batch (`evals/metrics_rows.csv`, 5 frozen eval queries) have small sample sizes and different query mixes/cold-start timings.
+
+### Team LinkedIn Post
+
+```text
+Week 13: Textile Fabric Defect Inspector got serious about reliability.
+
+- Every push runs our tests and evaluation
+- A quality gate blocks changes that make answers worse
+  (we broke it on purpose to prove it caught it)
+- Runs anywhere in one container, with a health check
+- Drift monitoring on real usage
+#MLOps #Docker #GitHubActions #BuildInPublic
+```
+
+### Check Your Understanding
+
+#### Hassan
+1. **Why is `requirements.txt` copied before the rest of the code in the Dockerfile?**
+   Docker caches each build layer. Copying `requirements.txt` and running `pip install` before `COPY . .` ensures dependencies are only reinstalled when `requirements.txt` changes, not on every code edit.
+2. **An SLO of 99.9% over 30 days allows how many minutes of failure?**
+   $30 \times 24 \times 60 = 43,200$ minutes; $0.1\% \times 43,200 = \mathbf{43.2\text{ minutes}}$.
+3. **Three components in a chain have 99.9%, 99%, and 99.9% availability. What is the whole product's availability?**
+   $0.999 \times 0.99 \times 0.999 = \mathbf{0.98802}$ (**98.80%**).
+4. **Reference shares `[0.5, 0.5]`, current `[0.3, 0.7]`. Compute the PSI.**
+   $(0.3 - 0.5)\ln(0.3/0.5) + (0.7 - 0.5)\ln(0.7/0.5) = -0.2(-0.5108) + 0.2(0.3365) \approx \mathbf{0.1695}$ (`watch`).
+5. **A canary expects 16 errors and sees 20. Should you roll back?**
+   With Poisson standard deviation $\sqrt{16} = 4$, 20 is only $1\sigma$ above 16 (within normal random noise), so do not roll back on that alone—keep watching.
+6. **Why must the API key never be copied into the Docker image?**
+   Anyone with the image or layer history can extract the secret, and rotating keys would require rebuilding and redeploying the image. Pass secrets at runtime via `--env-file` or environment variables.
+
+#### Haider
+1. **Why is `requirements.txt` copied before the rest of the code in the Dockerfile?**
+   To preserve Docker's layer cache: code changes frequently, while dependencies change rarely, so keeping `pip install` above `COPY . .` avoids slow rebuilds.
+2. **An SLO of 99.9% over 30 days allows how many minutes of failure?**
+   $0.001 \times 30 \times 1440 = \mathbf{43.2\text{ minutes}}$.
+3. **Three components in a chain have 99.9%, 99%, and 99.9% availability. What is the whole product's availability?**
+   $0.999 \times 0.99 \times 0.999 \approx \mathbf{98.80\%}$.
+4. **Reference shares `[0.5, 0.5]`, current `[0.3, 0.7]`. Compute the PSI.**
+   $\sum (c_i - r_i)\ln(c_i / r_i) = (-0.2)\ln(0.6) + (0.2)\ln(1.4) \approx 0.1022 + 0.0673 = \mathbf{0.1695}$.
+5. **A canary expects 16 errors and sees 20. Should you roll back?**
+   No—$\sqrt{16} = 4$, so 20 errors is just $+1\sigma$ from the expected count and not statistically significant evidence of a regression.
+6. **Why must the API key never be copied into the Docker image?**
+   Baking secrets into image layers exposes them in registries and `docker history`, and prevents injecting separate keys per environment.
+
+#### Huzaifa
+1. **Why is `requirements.txt` copied before the rest of the code in the Dockerfile?**
+   Because Docker invalidates all subsequent layers once a layer changes; copying `requirements.txt` first lets `pip install` stay cached across normal code edits.
+2. **An SLO of 99.9% over 30 days allows how many minutes of failure?**
+   $43,200 \times 0.001 = \mathbf{43.2\text{ minutes}}$.
+3. **Three components in a chain have 99.9%, 99%, and 99.9% availability. What is the whole product's availability?**
+   $0.999 \times 0.99 \times 0.999 = \mathbf{98.80\%}$.
+4. **Reference shares `[0.5, 0.5]`, current `[0.3, 0.7]`. Compute the PSI.**
+   $0.2 \times \ln(1.4 / 0.6) = 0.2 \times 0.8473 \approx \mathbf{0.1695}$.
+5. **A canary expects 16 errors and sees 20. Should you roll back?**
+   No, not yet: for a baseline of 16, $\sigma = \sqrt{16} = 4$, so 20 is only 1 standard deviation above expected.
+6. **Why must the API key never be copied into the Docker image?**
+   Image layers are readable by anyone who pulls the image; secrets belong in runtime environment variables or CI repository secrets, never in build artifacts.

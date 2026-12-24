@@ -1,0 +1,5 @@
+# ADR 002: Human Confirmation Gate and CI Evaluation Cadence
+Status: accepted, 2026-12-24
+Context: The agent has read-only tools (`search_documents`, `four_point_score`) and a state-changing tool (`create_rework_ticket`) that opens floor rework tickets. Running live LLM evaluations on every push also consumes API tokens and quota.
+Decision: `product.answer()` intercepts `SIDE_EFFECTS = {'create_rework_ticket'}` and returns a `pending_action` dictionary instead of executing it; `app.py` executes `execute_action()` only after the user clicks Confirm. Fast unit tests (`pytest -q`) mock `llm_step` and run on every push/PR without an API key, while the full 5-question evaluation (`scripts/run_eval.py`) and regression gate (`scripts/check_regression.py`) run in CI with `LLM_API_KEY`.
+Consequences: Side effects cannot happen without explicit human approval, and fast tests stay free and deterministic. Changes to `product.py` or `evals/questions.csv` require updating `evals/baseline.json` in its own commit.

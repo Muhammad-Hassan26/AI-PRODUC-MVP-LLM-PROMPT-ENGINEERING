@@ -1,0 +1,15 @@
+.git
+.github
+__pycache__/
+*.pyc
+.env
+*.db
+mlruns/
+feedback_log.csv
+notebooks/
+tests/
+.venv/
+lab12/
+Week-09/
+Week-10/
+Week11/
